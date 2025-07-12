@@ -1,6 +1,4 @@
-# ft_strlen レジスタと制御命令の解説
-
-## ファイル: src/ft_strlen.s
+# ファイル: src/ft_strlen.s
 
 このドキュメントは、`ft_strlen`関数で使用されるレジスタと制御命令の意味を説明します。
 
