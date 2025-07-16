@@ -27,6 +27,50 @@ factorial(3) = 6
 factorial(5) = 120
 ```
 
+**コンパイル・実行手順**:
+```bash
+# アセンブリファイルをオブジェクトファイルにコンパイル
+nasm -f elf64 practice2.s -o practice2.o
+
+# テスト用Cファイルと一緒にコンパイル・リンク
+gcc -no-pie practice2.o test_factorial.c -o test_factorial
+
+# 実行
+./test_factorial
+```
+
+**注意**: リンカー警告を回避するため、アセンブリファイルの最後に以下を追加してください：
+```nasm
+; セキュリティ対策: 実行可能スタックを無効化
+section .note.GNU-stack noalloc noexec nowrite progbits
+```
+
+**テスト用Cファイル** (`test_factorial.c`):
+```c
+#include <stdio.h>
+#include <stdint.h>
+
+// アセンブリ関数の宣言
+extern uint64_t factorial(uint64_t n);
+
+int main() {
+    // テストケース
+    uint64_t test_cases[] = {0, 1, 3, 5, 10};
+    int num_tests = sizeof(test_cases) / sizeof(test_cases[0]);
+    
+    printf("階乗計算テスト:\n");
+    printf("================\n");
+    
+    for (int i = 0; i < num_tests; i++) {
+        uint64_t n = test_cases[i];
+        uint64_t result = factorial(n);
+        printf("factorial(%lu) = %lu\n", n, result);
+    }
+    
+    return 0;
+}
+```
+
 ## なぜこの練習を行うのか
 
 ### 学習目的
@@ -69,6 +113,9 @@ factorial:
 .base_case:
     mov rax, 1
     ret
+
+; セキュリティ対策: 実行可能スタックを無効化
+section .note.GNU-stack noalloc noexec nowrite progbits
 ```
 
 ### 関数構造の解説
