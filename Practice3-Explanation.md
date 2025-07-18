@@ -31,6 +31,7 @@ fibonacci:
     cmp rdi, 2
     jl .base_case
     
+    push rbx        ; rbxレジスタを保存（呼び出し規約）
     push rdi
     dec rdi
     call fibonacci
@@ -40,6 +41,7 @@ fibonacci:
     sub rdi, 2
     call fibonacci
     add rax, rbx
+    pop rbx         ; rbxレジスタを復元
     ret
 
 .base_case:
@@ -81,6 +83,7 @@ jl .base_case           ; n < 2 なら .base_case へ
 
 #### 第1回目の再帰呼び出し
 ```nasm
+push rbx                ; rbxレジスタを保存（呼び出し規約）
 push rdi                ; 元の n を保存
 dec rdi                 ; n-1 を計算
 call fibonacci          ; fibonacci(n-1) を呼び出し
@@ -88,9 +91,10 @@ mov rbx, rax            ; 結果を rbx に保存
 ```
 
 **処理フロー:**
-1. 現在の引数 `n` をスタックに退避
-2. `n-1` を計算して fibonacci を再帰呼び出し
-3. fibonacci(n-1) の結果を `rbx` に保存
+1. `rbx` レジスタを保存（System V AMD64 ABI準拠）
+2. 現在の引数 `n` をスタックに退避
+3. `n-1` を計算して fibonacci を再帰呼び出し
+4. fibonacci(n-1) の結果を `rbx` に保存
 
 #### 第2回目の再帰呼び出し
 ```nasm
@@ -98,6 +102,7 @@ pop rdi                 ; 元の n を復元
 sub rdi, 2              ; n-2 を計算
 call fibonacci          ; fibonacci(n-2) を呼び出し
 add rax, rbx            ; F(n-1) + F(n-2) を計算
+pop rbx                 ; rbxレジスタを復元
 ret                     ; 結果を返す
 ```
 
@@ -105,6 +110,7 @@ ret                     ; 結果を返す
 1. スタックから元の `n` を復元
 2. `n-2` を計算して fibonacci を再帰呼び出し
 3. fibonacci(n-2) の結果（rax）と fibonacci(n-1) の結果（rbx）を加算
+4. `rbx` レジスタを復元（呼び出し規約準拠）
 
 ### 実行フローの追跡
 
@@ -131,21 +137,26 @@ fibonacci(4)
    - rdi = 4, スタック: []
 
 2. 第1回目再帰前
-   - push 4, スタック: [4]
+   - push rbx, スタック: [rbx_original]
+   - push 4, スタック: [rbx_original, 4]
    - call fibonacci(3)
 
 3. fibonacci(3) 内で第1回目再帰前
-   - push 3, スタック: [4, 3]
+   - push rbx, スタック: [rbx_original, 4, rbx_3]
+   - push 3, スタック: [rbx_original, 4, rbx_3, 3]
    - call fibonacci(2)
 
 4. fibonacci(2) 内で第1回目再帰前
-   - push 2, スタック: [4, 3, 2]
+   - push rbx, スタック: [rbx_original, 4, rbx_3, 3, rbx_2]
+   - push 2, スタック: [rbx_original, 4, rbx_3, 3, rbx_2, 2]
    - call fibonacci(1) → return 1
 
 5. fibonacci(2) 内で第2回目再帰前
-   - pop 2, スタック: [4, 3]
+   - pop 2, スタック: [rbx_original, 4, rbx_3, 3, rbx_2]
    - call fibonacci(0) → return 0
-   - add: 1 + 0 = 1, return 1
+   - add: 1 + 0 = 1
+   - pop rbx, スタック: [rbx_original, 4, rbx_3, 3]
+   - return 1
 
 ... (以下同様)
 ```
@@ -164,7 +175,12 @@ fibonacci(4)
    - 一時的な値の格納方法
    - レジスタ間でのデータ移動
 
-3. **アルゴリズム実装能力**
+3. **呼び出し規約の理解**
+   - System V AMD64 ABI準拠
+   - 呼び出し元保存レジスタの管理
+   - 適切なレジスタ保存・復元
+
+4. **アルゴリズム実装能力**
    - 数学的定義の正確な翻訳
    - 効率性を考慮した実装
    - デバッグ困難なコードの作成・修正
@@ -213,13 +229,21 @@ fibonacci_iter:
 
 ## よくある間違いとデバッグ
 
-### 1. レジスタ管理ミス
+### 1. レジスタ管理ミス（修正済み）
 ```nasm
 ; 間違い: rbx の値が上書きされる
 call fibonacci
 mov rbx, rax        ; 第1回目の結果保存
 call fibonacci      ; rbx が破壊される可能性
 add rax, rbx        ; 間違った値を使用
+
+; 正しい実装: rbx レジスタの保存・復元
+push rbx            ; rbx を保存
+call fibonacci
+mov rbx, rax        ; 第1回目の結果保存
+call fibonacci      ; rbx は保護されている
+add rax, rbx        ; 正しい値を使用
+pop rbx             ; rbx を復元
 ```
 
 ### 2. スタック不均衡
@@ -259,3 +283,74 @@ jle .base_case
    - 多倍長整数演算
 
 この練習により、複雑な再帰アルゴリズムの実装能力が身につき、アルゴリズムの効率性を意識したプログラミングができるようになります。
+
+## コンパイル方法
+
+### 必要なツール
+- NASM（Netwide Assembler）
+- GCC（GNU Compiler Collection）
+
+### コンパイル手順
+```bash
+# アセンブリファイルをオブジェクトファイルにコンパイル
+nasm -f elf64 practice3.s -o practice3.o
+
+# Cファイルとアセンブリオブジェクトファイルをリンクして実行ファイルを作成
+gcc practice3.c practice3.o -o practice3
+
+# 実行
+./practice3
+```
+
+### ワンライナー
+```bash
+nasm -f elf64 practice3.s -o practice3.o && gcc practice3.c practice3.o -o practice3 && ./practice3
+```
+
+## テストコード
+
+以下のテストコードを `practice3.c` として保存してください：
+
+```c
+#include <stdio.h>
+
+// Declaration of the assembly function
+extern long fibonacci(long n);
+
+int main() {
+    printf("Fibonacci sequence test:\n");
+    
+    // Test cases for fibonacci function
+    for (int i = 0; i <= 10; i++) {
+        long result = fibonacci(i);
+        printf("fibonacci(%d) = %ld\n", i, result);
+    }
+    
+    // Additional test cases
+    printf("\nAdditional test cases:\n");
+    printf("fibonacci(15) = %ld\n", fibonacci(15));
+    printf("fibonacci(20) = %ld\n", fibonacci(20));
+    
+    return 0;
+}
+```
+
+### 期待される出力
+```
+Fibonacci sequence test:
+fibonacci(0) = 0
+fibonacci(1) = 1
+fibonacci(2) = 1
+fibonacci(3) = 2
+fibonacci(4) = 3
+fibonacci(5) = 5
+fibonacci(6) = 8
+fibonacci(7) = 13
+fibonacci(8) = 21
+fibonacci(9) = 34
+fibonacci(10) = 55
+
+Additional test cases:
+fibonacci(15) = 610
+fibonacci(20) = 6765
+```
