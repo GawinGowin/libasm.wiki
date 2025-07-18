@@ -82,7 +82,9 @@ mov rcx, rdx                ; コピーサイズを rcx に設定
 - `rcx`: 繰り返し回数を指定
 - `rdx` から `rcx` への転送が必要
 
-#### Direction Flag設定
+#### 重要命令の詳細解説
+
+##### `CLD` (Clear Direction Flag)
 ```nasm
 cld                         ; Clear Direction Flag
 ```
@@ -92,15 +94,91 @@ cld                         ; Clear Direction Flag
 - `DF = 1` (STD): 後方向（アドレス減少）
 - ストリング命令の方向を制御
 
+**なぜ CLD が必要？**
+- Direction Flag は前の処理で変更されている可能性がある
+- 明示的に前方向コピーを指定する必要がある
+- 後方向コピーは意図しない動作を引き起こす可能性
+
+**実際の動作:**
+```nasm
+cld                         ; DF = 0 に設定
+; これにより rsi, rdi が自動的にインクリメントされる
+```
+
+##### `REP` (Repeat Prefix)
+```nasm
+rep movsb                   ; Repeat Move String Byte
+```
+
+**REP プレフィックスの動作:**
+- `rcx` レジスタをカウンタとして使用
+- 各反復で `rcx` を1減算
+- `rcx` が0になるまで後続命令を繰り返す
+- ハードウェアレベルで最適化された高速実行
+
+**擬似コード展開:**
+```nasm
+; rep movsb の内部動作
+.rep_loop:
+    test rcx, rcx              ; rcx == 0 ?
+    jz .rep_done               ; 0なら終了
+    
+    ; movsb の実行
+    mov al, [rsi]              ; src から1バイト読み込み
+    mov [rdi], al              ; dst に1バイト書き込み
+    inc rsi                    ; src ポインタ更新 (DF=0時)
+    inc rdi                    ; dst ポインタ更新 (DF=0時)
+    
+    dec rcx                    ; カウンタ減算
+    jmp .rep_loop              ; 次の反復へ
+.rep_done:
+```
+
+##### `MOVSB` (Move String Byte)
+```nasm
+movsb                       ; Move String Byte
+```
+
+**MOVSB命令の詳細:**
+- `[rsi]` から1バイト読み込み
+- `[rdi]` に1バイト書き込み
+- Direction Flag に応じてポインタを更新
+  - `DF = 0`: `rsi++, rdi++` (前方向)
+  - `DF = 1`: `rsi--, rdi--` (後方向)
+
+**単独実行時の動作:**
+```nasm
+; movsb の等価な処理
+mov al, [rsi]                 ; 1バイト読み込み
+mov [rdi], al                 ; 1バイト書き込み
+inc rsi                       ; ソースポインタ更新 (DF=0時)
+inc rdi                       ; デストポインタ更新 (DF=0時)
+```
+
+**他のストリング命令との比較:**
+```nasm
+movsb                         ; 1バイト移動
+movsw                         ; 2バイト移動 (word)
+movsd                         ; 4バイト移動 (dword)
+movsq                         ; 8バイト移動 (qword)
+```
+
 #### 高速コピー実行
 ```nasm
 rep movsb                   ; Repeat Move String Byte
 ```
 
-**命令詳細:**
-- `MOVSB`: [rsi] → [rdi], rsi++, rdi++
-- `REP`: rcx 回繰り返し, rcx--
+**命令組み合わせの効果:**
+- `REP`: 自動繰り返し制御
+- `MOVSB`: 1バイト単位の高速移動
+- `CLD`: 前方向コピー保証
 - ハードウェア最適化された高速実行
+
+**パフォーマンスの特徴:**
+- CPU内部で最適化された実装
+- キャッシュ効率の自動考慮
+- メモリ帯域幅の最大活用
+- 手動ループより4-5倍高速
 
 ### ストリング命令の詳細理解
 
@@ -401,7 +479,3 @@ void benchmark_memcpy() {
    - 電力効率の考慮
 
 この練習により、高性能システムプログラミングに必要な低レベル最適化技術が身につき、実用的なライブラリ実装能力が向上します。
-
-<function_calls>
-<invoke name="TodoWrite">
-<parameter name="todos">[{"id": "practice1-explanation", "content": "practice1.s (Hello World) \u306e\u89e3\u8aac\u8cc7\u6599\u3092\u4f5c\u6210", "status": "completed", "priority": "high"}, {"id": "practice2-explanation", "content": "practice2.s (\u968e\u4e57\u8a08\u7b97) \u306e\u89e3\u8aac\u8cc7\u6599\u3092\u4f5c\u6210", "status": "completed", "priority": "high"}, {"id": "practice3-explanation", "content": "practice3.s (\u30d5\u30a3\u30dc\u30ca\u30c3\u30c1\u6570\u5217) \u306e\u89e3\u8aac\u8cc7\u6599\u3092\u4f5c\u6210", "status": "completed", "priority": "high"}, {"id": "practice4-explanation", "content": "practice4.s (\u8907\u6570\u5f15\u6570\u95a2\u6570) \u306e\u89e3\u8aac\u8cc7\u6599\u3092\u4f5c\u6210", "status": "completed", "priority": "high"}, {"id": "practice5-explanation", "content": "practice5.s (strlen\u5b9f\u88c5) \u306e\u89e3\u8aac\u8cc7\u6599\u3092\u4f5c\u6210", "status": "completed", "priority": "high"}, {"id": "practice6-explanation", "content": "practice6.s (memcpy\u5b9f\u88c5) \u306e\u89e3\u8aac\u8cc7\u6599\u3092\u4f5c\u6210", "status": "completed", "priority": "high"}]
