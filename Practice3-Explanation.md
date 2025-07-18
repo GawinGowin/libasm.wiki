@@ -302,10 +302,6 @@ gcc practice3.c practice3.o -o practice3
 ./practice3
 ```
 
-### ワンライナー
-```bash
-nasm -f elf64 practice3.s -o practice3.o && gcc practice3.c practice3.o -o practice3 && ./practice3
-```
 
 ## テストコード
 
