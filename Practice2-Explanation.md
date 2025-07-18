@@ -29,13 +29,8 @@ factorial(5) = 120
 
 **コンパイル・実行手順**:
 ```bash
-# アセンブリファイルをオブジェクトファイルにコンパイル
 nasm -f elf64 practice2.s -o practice2.o
-
-# テスト用Cファイルと一緒にコンパイル・リンク
-gcc -no-pie practice2.o test_factorial.c -o test_factorial
-
-# 実行
+gcc -no-pie practice2.o practice2.c -o test_factorial
 ./test_factorial
 ```
 
@@ -141,6 +136,54 @@ jle .base_case      ; rdi <= 1 なら .base_case へジャンプ
 - `CMP`: 減算を行い、結果でフラグを設定（値は変更しない）
 - `JLE`: Less or Equal （≤）でジャンプ
 - 階乗の数学的定義: `0! = 1`, `1! = 1`
+
+### CMP命令によるフラグレジスタの更新
+
+`cmp rdi, 1` の実行により、以下のフラグレジスタが更新されます：
+
+#### 主要なフラグレジスタ
+
+**ZF (Zero Flag) - ゼロフラグ**:
+- `rdi == 1` の場合: ZF = 1
+- `rdi != 1` の場合: ZF = 0
+- 用途: 等価性判定（`je`, `jne`命令で使用）
+
+**SF (Sign Flag) - 符号フラグ**:
+- `rdi < 1` の場合: SF = 1 (結果が負)
+- `rdi >= 1` の場合: SF = 0 (結果が正またはゼロ)
+- 用途: 符号付き比較の基礎
+
+**CF (Carry Flag) - キャリーフラグ**:
+- `rdi < 1` (符号なし比較) の場合: CF = 1
+- `rdi >= 1` (符号なし比較) の場合: CF = 0
+- 用途: 符号なし比較の基礎
+
+#### 実際の例
+
+```nasm
+; 例1: rdi = 1 の場合
+cmp rdi, 1
+; → ZF=1, SF=0, CF=0 (1-1=0, 等しい)
+
+; 例2: rdi = 5 の場合  
+cmp rdi, 1
+; → ZF=0, SF=0, CF=0 (5-1=4, 大きい)
+
+; 例3: rdi = 0 の場合
+cmp rdi, 1
+; → ZF=0, SF=1, CF=1 (0-1=-1, 小さい)
+```
+
+#### JLE命令の判定条件
+
+`jle .base_case` は以下の条件でジャンプします：
+- **条件**: `(SF ≠ OF) || (ZF = 1)`
+- **意味**: `rdi <= 1` (符号付き比較)
+
+**具体的な判定**:
+- `rdi = 0`: SF=1, OF=0, ZF=0 → SF≠OF なのでジャンプ
+- `rdi = 1`: SF=0, OF=0, ZF=1 → ZF=1 なのでジャンプ  
+- `rdi = 2`: SF=0, OF=0, ZF=0 → 条件不成立でジャンプしない
 
 ### 再帰処理の詳細
 
